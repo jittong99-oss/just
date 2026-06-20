@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>공도중학교 스마트 급식앱</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          animation: {
+            fadeIn: 'fadeIn 0.3s ease-in-out',
+            slideUp: 'slideUp 0.4s ease-out',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(20px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+
+  <style>
+    /* 폰트 및 모바일 스크롤 최적화 */
+    body { 
+      font-family: 'Nunito', 'Jua', 'Noto Sans KR', sans-serif; 
+      background-color: #E2E8F0; /* PC에서 볼 때 바탕색 */
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="w-full flex justify-center selection:bg-blue-200">
+    <div class="w-full max-w-md bg-[#F8F7F4] min-h-screen shadow-2xl relative flex flex-col overflow-x-hidden">
+      
+      <!-- 토스트 알림 컨테이너 -->
+      <div id="toast-container" class="absolute top-16 left-1/2 -translate-x-1/2 z-50 w-11/12 max-w-sm hidden">
+        <div id="toast-content" class="flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl border animate-fadeIn">
+          <i id="toast-icon" class="fa-solid"></i>
+          <span id="toast-message" class="font-bold text-sm"></span>
+        </div>
+      </div>
+
+      <!-- 메인 헤더 -->
+      <header class="bg-white/90 backdrop-blur-md sticky top-0 z-40 px-5 py-3 flex items-center shadow-sm relative overflow-hidden">
+        <div class="w-20 h-20 shrink-0 transition-transform hover:scale-105 relative z-10">
+          <img src="./이미지 배경 삭제.png" alt="공도중 로고" class="w-full h-full object-contain drop-shadow-sm scale-[1.35]" />
+        </div>
+        <div class="flex-1 flex justify-center relative z-10 -ml-2">
+          <h1 class="text-[25px] font-black text-slate-800 tracking-tight whitespace-nowrap drop-shadow-sm">공도중 스마트 급식</h1>
+        </div>
+      </header>
+
+      <main class="flex-1 pb-8 flex flex-col">
+        
+        <!-- 날짜 컨트롤러 -->
+        <div class="bg-white px-4 py-4 rounded-b-3xl shadow-sm z-30 relative border-t border-slate-50">
+          <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-100 shadow-inner">
+            <button id="btn-prev-date" class="w-12 h-12 flex items-center justify-center text-slate-500 hover:bg-white rounded-xl active:scale-95 transition-all text-xl">
+              <i class="fa-solid fa-chevron-left"></i>
+            </button>
+            
+            <div id="btn-today" class="flex flex-col items-center cursor-pointer" title="오늘로 이동">
+              <span id="display-year-month" class="text-[11px] font-extrabold text-slate-400 mb-0.5 tracking-wider"></span>
+              <div class="flex items-center gap-1.5">
+                <span id="display-day" class="text-2xl font-black text-slate-800"></span>
+                <span id="display-weekday" class="text-sm font-bold px-2 py-0.5 rounded-lg shadow-sm"></span>
+              </div>
+            </div>
+
+            <button id="btn-next-date" class="w-12 h-12 flex items-center justify-center text-slate-500 hover:bg-white rounded-xl active:scale-95 transition-all text-xl">
+              <i class="fa-solid fa-chevron-right"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- 콘텐츠 영역 -->
+        <div class="p-4 space-y-4 mt-2">
+          
+          <!-- 뷰 모드 및 알레르기 필터 탭 -->
+          <div class="flex bg-slate-200/50 p-1.5 rounded-xl shadow-inner border border-slate-200/50">
+            <button id="tab-daily" class="flex-1 py-2.5 text-xs font-black rounded-lg transition-all bg-white shadow-md text-blue-600">일간 급식</button>
+            <button id="tab-weekly" class="flex-1 py-2.5 text-xs font-black rounded-lg transition-all text-slate-500 hover:bg-slate-200">주간 급식</button>
+            <button id="tab-allergen" class="flex-1 py-2.5 text-xs font-black rounded-lg transition-all text-slate-500 hover:bg-slate-200"><i class="fa-solid fa-filter"></i> 알레르기</button>
+          </div>
+
+          <!-- 알레르기 필터 영역 (기본 숨김) -->
+          <div id="allergen-filter-panel" class="bg-white p-5 rounded-3xl shadow-sm border border-rose-100 animate-fadeIn hidden">
+            <h3 class="text-sm font-extrabold text-rose-600 mb-3 flex items-center gap-2">
+              <i class="fa-solid fa-triangle-exclamation"></i> 내 알레르기 선택
+            </h3>
+            <p class="text-[10px] text-slate-400 mb-3 font-semibold leading-relaxed">
+              주의해야 할 성분을 선택해주세요. 해당 성분이 포함된 메뉴가 빨간색으로 경고 표시됩니다.
+            </p>
+            <div id="allergen-buttons" class="flex flex-wrap gap-2 pt-1 pb-1">
+              <!-- JS로 주입됨 -->
+            </div>
+          </div>
+
+          <!-- 로딩 인디케이터 (기본 숨김) -->
+          <div id="loading-spinner" class="py-24 flex flex-col items-center justify-center hidden">
+            <div class="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-sm font-extrabold text-slate-400 animate-pulse">급식 정보를 가져오고 있어요...</p>
+          </div>
+
+          <!-- 일간 급식 뷰 -->
+          <div id="daily-view" class="space-y-4 animate-slideUp">
+            <!-- 에러 메시지 카드 (기본 숨김) -->
+            <div id="daily-error" class="bg-white p-10 rounded-3xl text-center shadow-sm border border-slate-100 mt-2 hidden">
+              <i class="fa-solid fa-face-frown-open text-5xl text-slate-300 mb-5"></i>
+              <h4 class="text-lg font-extrabold text-slate-700 mb-2">등록된 급식이 없어요!</h4>
+              <p id="daily-error-message" class="text-xs font-semibold text-slate-500 leading-relaxed break-keep"></p>
+            </div>
+
+            <!-- 메인 급식 카드 -->
+            <div id="meal-card" class="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 relative overflow-hidden mt-2">
+              <div class="absolute -top-4 -right-4 text-9xl text-blue-50 opacity-40 pointer-events-none rotate-12">
+                <i class="fa-solid fa-utensils"></i>
+              </div>
+              
+              <div class="flex justify-between items-center mb-6 relative z-10">
+                <span id="meal-type" class="text-xs font-extrabold bg-blue-100 text-blue-800 px-3 py-1.5 rounded-xl shadow-sm border border-blue-200">
+                  <i class="fa-solid fa-bowl-food mr-1"></i> 중식
+                </span>
+                <span id="meal-calories" class="text-xs font-extrabold text-amber-600 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-100 shadow-sm">
+                  <i class="fa-solid fa-fire mr-0.5"></i> 0 kcal
+                </span>
+              </div>
+
+              <!-- 알레르기 유발 경고 배너 -->
+              <div id="allergen-warning-banner" class="bg-rose-50 border border-rose-200 p-4 rounded-2xl mb-5 flex gap-3 relative z-10 shadow-sm hidden">
+                <i class="fa-solid fa-triangle-exclamation text-rose-500 mt-0.5 text-lg"></i>
+                <p class="text-xs font-bold text-rose-700 leading-relaxed">
+                  선택하신 알레르기 유발 물질이 <br/>오늘 메뉴 중 <span id="warning-allergen-count" class="text-rose-900 font-black text-sm underline">0개</span> 포함되어 있어요!
+                </p>
+              </div>
+
+              <!-- 식단 리스트 -->
+              <div id="meal-list" class="space-y-3 relative z-10">
+                <!-- JS로 주입됨 -->
+              </div>
+            </div>
+          </div>
+
+          <!-- 주간 급식 뷰 (기본 숨김) -->
+          <div id="weekly-view" class="space-y-3 mt-2 hidden animate-slideUp">
+            <!-- JS로 주입됨 -->
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const ALLERGENS = {
+      1: { name: '난류', emoji: '🥚' },
+      2: { name: '우유', emoji: '🥛' },
+      3: { name: '메밀', emoji: '🌾' },
+      4: { name: '땅콩', emoji: '🥜' },
+      5: { name: '대두', emoji: '🫘' },
+      6: { name: '밀', emoji: '🍞' },
+      7: { name: '고등어', emoji: '🐟' },
+      8: { name: '게', emoji: '🦀' },
+      9: { name: '새우', emoji: '🦐' },
+      10: { name: '돼지고기', emoji: '🐷' },
+      11: { name: '복숭아', emoji: '🍑' },
+      12: { name: '토마토', emoji: '🍅' },
+      13: { name: '아황산류', emoji: '🧪' },
+      14: { name: '호두', emoji: '🌰' },
+      15: { name: '닭고기', emoji: '🍗' },
+      16: { name: '쇠고기', emoji: '🥩' },
+      17: { name: '오징어', emoji: '🦑' },
+      18: { name: '조개류', emoji: '🦪' },
+      19: { name: '잣', emoji: '🌲' }
+    };
+
+    const MOCK_MENUS = [
+      {
+        DDISH_NM: "돈까스(1.2.5.6.10.12.13)<br/>토마토스파게티(1.2.5.6.12.13)<br/>양상추샐러드(1.5.6.12)<br/>배추김치(9.13)<br/>크림스프(1.2.5.6.13)",
+        CAL_INFO: "785 kcal",
+        MMLAL_INFO: "중식"
+      },
+      {
+        DDISH_NM: "치킨마요덮밥(1.5.6.13.15)<br/>가쓰오장국(1.5.6.9.13)<br/>국물떡볶이(1.5.6.13)<br/>김말이튀김(1.5.6.16)<br/>깍두기(9.13)",
+        CAL_INFO: "820 kcal",
+        MMLAL_INFO: "중식"
+      },
+      {
+        DDISH_NM: "찹쌀밥<br/>부대찌개(1.2.5.6.9.10.13.15.16)<br/>안동찜닭(5.6.13.15)<br/>오징어야채무침(5.6.13.17)<br/>배추김치(9.13)",
+        CAL_INFO: "750 kcal",
+        MMLAL_INFO: "중식"
+      },
+      {
+        DDISH_NM: "짜장면(1.5.6.10.13)<br/>꿔바로우탕수육(1.5.6.10.11.12.13)<br/>단무지무침<br/>배추김치(9.13)<br/>요구르트(2)",
+        CAL_INFO: "880 kcal",
+        MMLAL_INFO: "중식"
+      },
+      {
+        DDISH_NM: "비빔밥(1.5.6.13.16)<br/>팽이버섯된장국(5.6.13)<br/>소시지계란부침(1.2.5.6.10.12.13.15.16)<br/>백김치(9.13)<br/>꿀약과(1.5.6)",
+        CAL_INFO: "710 kcal",
+        MMLAL_INFO: "중식"
+      }
+    ];
+
+    // 애플리케이션 상태
+    let selectedDate = new Date();
+    let loading = false;
+    let error = null;
+    let mealData = null;
+    let weeklyMeals = {};
+    let viewMode = 'daily'; // 'daily', 'weekly'
+    let selectedAllergens = [];
+    let showAllergenFilter = false;
+    let toastTimeout = null;
+
+    // Helper: 날짜 스트링 포맷팅 (YYYYMMDD)
+    const formatDateString = (date) => {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}${m}${d}`;
+    };
+
+    // Helper: 요일 문자열 가져오기
+    const getDayOfWeekKorean = (date) => {
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return days[date.getDay()];
+    };
+
+    // 토스트 알림 띄우기
+    const showToast = (message, type = 'info') => {
+      const toast = document.getElementById('toast-container');
+      const content = document.getElementById('toast-content');
+      const icon = document.getElementById('toast-icon');
+      const msgSpan = document.getElementById('toast-message');
+
+      msgSpan.textContent = message;
+
+      // 스타일 클래스 적용
+      content.className = 'flex items-center gap-2 px-4 py-3 rounded-2xl shadow-xl border animate-fadeIn';
+      if (type === 'warning') {
+        content.classList.add('bg-amber-500', 'text-white', 'border-amber-400');
+        icon.className = 'fa-solid fa-triangle-exclamation';
+      } else if (type === 'success') {
+        content.classList.add('bg-blue-500', 'text-white', 'border-blue-400');
+        icon.className = 'fa-solid fa-bell';
+      } else {
+        content.classList.add('bg-slate-800', 'text-white', 'border-slate-700');
+        icon.className = 'fa-solid fa-bell';
+      }
+
+      toast.classList.remove('hidden');
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3000);
+    };
+
+    // 메뉴 파싱 함수 (식품명과 알레르기 코드 분리)
+    const parseMenu = (rawString) => {
+      if (!rawString) return [];
+      return rawString.split(/<br\s*\/?>/gi).map(item => {
+        item = item.trim();
+        if(!item) return null;
+        const match = item.match(/\(([^)]+)\)/);
+        const name = item.replace(/\([^)]+\)/g, '').trim();
+        let codes = match && match[1] ? match[1].split('.').map(Number).filter(n => !isNaN(n)) : [];
+        return { name, allergens: codes };
+      }).filter(Boolean);
+    };
+
+    // 알레르기 코드 매칭 체크
+    const checkAllergenMatch = (codes) => codes.some(c => selectedAllergens.includes(c));
+
+    // 급식 정보 가져오기 (API 호출 & 로컬/실패 시 데모 데이터 제공)
+    const fetchMeals = async () => {
+      loading = true;
+      error = null;
+      render();
+
+      const dateStr = formatDateString(selectedDate);
+      const day = selectedDate.getDay();
+      const isWeekend = day === 0 || day === 6;
+
+      // 1. 로컬 환경(file://)이거나 로컬서버 테스트인 경우 즉시 데모 데이터 반환
+      if (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        setTimeout(() => {
+          if (isWeekend) {
+            mealData = null;
+            error = '등록된 급식이 없습니다. (주말, 방학 등)';
+          } else {
+            const menuIndex = selectedDate.getDate() % MOCK_MENUS.length;
+            mealData = MOCK_MENUS[menuIndex];
+          }
+          loading = false;
+          render();
+        }, 150);
+        return;
+      }
+
+      // 2. 백엔드 연동 환경인 경우 API 호출 시도
+      try {
+        const url = `/api/meals?date=${dateStr}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('서버 통신 실패');
+        
+        const json = await response.json();
+
+        if (json.mealServiceDietInfo) {
+          const data = json.mealServiceDietInfo[1].row[0];
+          mealData = {
+            DDISH_NM: data.DDISH_NM,
+            CAL_INFO: data.CAL_INFO,
+            MMLAL_INFO: data.MMLAL_INFO || '중식'
+          };
+        } else {
+          mealData = null;
+          if (json.RESULT && json.RESULT.CODE === 'INFO-200') {
+            error = '등록된 급식이 없습니다. (주말, 방학 등)';
+          } else {
+            error = json.RESULT?.MESSAGE || '정보를 가져올 수 없습니다.';
+          }
+        }
+      } catch (err) {
+        console.error(err);
+        // API 요청 실패 시 데모 데이터 대체 처리
+        if (isWeekend) {
+          mealData = null;
+          error = '등록된 급식이 없습니다. (주말, 방학 등)';
+        } else {
+          const menuIndex = selectedDate.getDate() % MOCK_MENUS.length;
+          mealData = MOCK_MENUS[menuIndex];
+          showToast('API 통신 실패로 데모 데이터를 표시합니다.', 'info');
+        }
+      } finally {
+        loading = false;
+        render();
+      }
+    };
+
+    // 주간 급식 데이터 가져오기
+    const fetchWeeklyMeals = async () => {
+      const weekStart = new Date(selectedDate);
+      const day = weekStart.getDay();
+      const diff = weekStart.getDate() - day + (day === 0 ? -6 : 1);
+      weekStart.setDate(diff);
+
+      const fromDateStr = formatDateString(weekStart);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 4);
+      const toDateStr = formatDateString(weekEnd);
+
+      // 1. 로컬 환경인 경우 데모 주간 식단 제공
+      if (window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+        const resultObj = {};
+        for (let i = 0; i < 5; i++) {
+          const d = new Date(weekStart);
+          d.setDate(weekStart.getDate() + i);
+          const str = formatDateString(d);
+          const menuIndex = d.getDate() % MOCK_MENUS.length;
+          resultObj[str] = MOCK_MENUS[menuIndex];
+        }
+        weeklyMeals = resultObj;
+        render();
+        return;
+      }
+
+      // 2. 백엔드 API 연동 환경인 경우
+      try {
+        const url = `/api/meals?startDate=${fromDateStr}&endDate=${toDateStr}`;
+        const response = await fetch(url);
+        const json = await response.json();
+        
+        if (json.mealServiceDietInfo) {
+          const rows = json.mealServiceDietInfo[1].row;
+          const resultObj = {};
+          rows.forEach(item => {
+            resultObj[item.MLSV_YMD] = {
+              DDISH_NM: item.DDISH_NM,
+              CAL_INFO: item.CAL_INFO,
+            };
+          });
+          weeklyMeals = resultObj;
+        } else {
+          weeklyMeals = {};
+        }
+      } catch (err) {
+        console.error(err);
+        // 실패 시 주간 데모 데이터 바인딩
+        const resultObj = {};
+        for (let i = 0; i < 5; i++) {
+          const d = new Date(weekStart);
+          d.setDate(weekStart.getDate() + i);
+          const str = formatDateString(d);
+          const menuIndex = d.getDate() % MOCK_MENUS.length;
+          resultObj[str] = MOCK_MENUS[menuIndex];
+        }
+        weeklyMeals = resultObj;
+      } finally {
+        render();
+      }
+    };
+
+    // UI 렌더링 함수
+    const render = () => {
+      // 1. 날짜 디스플레이 갱신
+      document.getElementById('display-year-month').textContent = `${selectedDate.getFullYear()}년 ${selectedDate.getMonth() + 1}월`;
+      document.getElementById('display-day').textContent = `${selectedDate.getDate()}일`;
+      
+      const weekdayBadge = document.getElementById('display-weekday');
+      weekdayBadge.textContent = getDayOfWeekKorean(selectedDate);
+      weekdayBadge.className = 'text-sm font-bold px-2 py-0.5 rounded-lg shadow-sm';
+      if (selectedDate.getDay() === 0) {
+        weekdayBadge.classList.add('bg-rose-100', 'text-rose-600', 'border', 'border-rose-200');
+      } else if (selectedDate.getDay() === 6) {
+        weekdayBadge.classList.add('bg-blue-100', 'text-blue-600', 'border', 'border-blue-200');
+      } else {
+        weekdayBadge.classList.add('bg-slate-200', 'text-slate-700', 'border', 'border-slate-300');
+      }
+
+      // 2. 탭 버튼 스타일 갱신
+      const tabDaily = document.getElementById('tab-daily');
+      const tabWeekly = document.getElementById('tab-weekly');
+      const tabAllergen = document.getElementById('tab-allergen');
+
+      // 리셋
+      const setTabInactive = (btn) => {
+        btn.className = 'flex-1 py-2.5 text-xs font-black rounded-lg transition-all text-slate-500 hover:bg-slate-200';
+      };
+      setTabInactive(tabDaily);
+      setTabInactive(tabWeekly);
+      setTabInactive(tabAllergen);
+
+      if (viewMode === 'daily') {
+        tabDaily.className = 'flex-1 py-2.5 text-xs font-black rounded-lg transition-all bg-white shadow-md text-blue-600';
+      } else if (viewMode === 'weekly') {
+        tabWeekly.className = 'flex-1 py-2.5 text-xs font-black rounded-lg transition-all bg-white shadow-md text-blue-600';
+      }
+
+      if (showAllergenFilter) {
+        tabAllergen.className = 'flex-1 py-2.5 text-xs font-black rounded-lg transition-all bg-rose-50 text-rose-600 shadow-md border border-rose-100';
+        document.getElementById('allergen-filter-panel').classList.remove('hidden');
+      } else {
+        document.getElementById('allergen-filter-panel').classList.add('hidden');
+      }
+
+      // 3. 로딩 상태 처리
+      const spinner = document.getElementById('loading-spinner');
+      const dailyView = document.getElementById('daily-view');
+      const weeklyView = document.getElementById('weekly-view');
+
+      if (loading) {
+        spinner.classList.remove('hidden');
+        dailyView.classList.add('hidden');
+        weeklyView.classList.add('hidden');
+        return;
+      } else {
+        spinner.classList.add('hidden');
+      }
+
+      // 4. 알레르기 버튼 목록 주입
+      const allergenBtnContainer = document.getElementById('allergen-buttons');
+      allergenBtnContainer.innerHTML = '';
+      Object.entries(ALLERGENS).forEach(([code, info]) => {
+        const numCode = parseInt(code, 10);
+        const isSelected = selectedAllergens.includes(numCode);
+        
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
+          isSelected ? 'bg-rose-500 text-white border-rose-600 shadow-md scale-105' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+        }`;
+        btn.textContent = `${info.emoji} ${info.name}`;
+        btn.onclick = () => {
+          if (selectedAllergens.includes(numCode)) {
+            selectedAllergens = selectedAllergens.filter(x => x !== numCode);
+          } else {
+            selectedAllergens.push(numCode);
+            showToast(`${info.emoji} 주의 필터 선택!`, 'warning');
+          }
+          render();
+        };
+        allergenBtnContainer.appendChild(btn);
+      });
+
+      // 5. 뷰 모드에 따른 화면 렌더링
+      if (viewMode === 'daily') {
+        dailyView.classList.remove('hidden');
+        weeklyView.classList.add('hidden');
+
+        const dailyError = document.getElementById('daily-error');
+        const mealCard = document.getElementById('meal-card');
+
+        if (error && !mealData) {
+          dailyError.classList.remove('hidden');
+          mealCard.classList.add('hidden');
+          document.getElementById('daily-error-message').textContent = error;
+        } else if (mealData) {
+          dailyError.classList.add('hidden');
+          mealCard.classList.remove('hidden');
+
+          document.getElementById('meal-type').innerHTML = `<i class="fa-solid fa-bowl-food mr-1"></i> ${mealData.MMLAL_INFO}`;
+          document.getElementById('meal-calories').innerHTML = `<i class="fa-solid fa-fire mr-0.5"></i> ${mealData.CAL_INFO}`;
+
+          // 식단 리스트 주입 및 알레르기 경고 체크
+          const menuList = parseMenu(mealData.DDISH_NM);
+          let warningCount = 0;
+
+          const mealListContainer = document.getElementById('meal-list');
+          mealListContainer.innerHTML = '';
+
+          menuList.forEach(food => {
+            const hasWarning = checkAllergenMatch(food.allergens);
+            if (hasWarning) warningCount++;
+
+            const foodItem = document.createElement('div');
+            foodItem.className = `p-4 rounded-2xl flex flex-col gap-2.5 transition-all ${
+              hasWarning ? 'bg-rose-50 border border-rose-200 shadow-sm' : 'bg-slate-50 border border-slate-100'
+            }`;
+
+            // 메뉴명 헤더
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'flex justify-between items-center';
+            headerDiv.innerHTML = `
+              <span class="font-extrabold text-base tracking-tight ${hasWarning ? 'text-rose-900' : 'text-slate-800'}">
+                ${food.name}
+              </span>
+              ${hasWarning ? '<i class="fa-solid fa-triangle-exclamation text-rose-500 text-sm animate-pulse"></i>' : ''}
+            `;
+            foodItem.appendChild(headerDiv);
+
+            // 포함 알레르기 성분 뱃지들
+            if (food.allergens.length > 0) {
+              const allergenBadgeContainer = document.createElement('div');
+              allergenBadgeContainer.className = 'flex flex-wrap gap-1.5 mt-1';
+              
+              food.allergens.forEach(code => {
+                if (ALLERGENS[code]) {
+                  const isTarget = selectedAllergens.includes(code);
+                  const badge = document.createElement('span');
+                  badge.className = `text-[10px] font-extrabold px-2 py-1 rounded-lg border ${
+                    isTarget ? 'bg-rose-500 text-white border-rose-600 shadow-sm' : 'bg-white text-slate-500 border-slate-200'
+                  }`;
+                  badge.textContent = `${ALLERGENS[code].emoji} ${ALLERGENS[code].name}`;
+                  allergenBadgeContainer.appendChild(badge);
+                }
+              });
+              foodItem.appendChild(allergenBadgeContainer);
+            }
+
+            mealListContainer.appendChild(foodItem);
+          });
+
+          // 알레르기 위험 배너 노출 조건
+          const warningBanner = document.getElementById('allergen-warning-banner');
+          if (warningCount > 0) {
+            warningBanner.classList.remove('hidden');
+            document.getElementById('warning-allergen-count').textContent = `${warningCount}개`;
+          } else {
+            warningBanner.classList.add('hidden');
+          }
+        }
+      } else {
+        // 주간 급식 뷰 활성화
+        dailyView.classList.add('hidden');
+        weeklyView.classList.remove('hidden');
+
+        weeklyView.innerHTML = '';
+
+        const weekStart = new Date(selectedDate);
+        const day = weekStart.getDay();
+        const diff = weekStart.getDate() - day + (day === 0 ? -6 : 1);
+        weekStart.setDate(diff);
+
+        for (let i = 0; i < 5; i++) {
+          const d = new Date(weekStart);
+          d.setDate(weekStart.getDate() + i);
+          const str = formatDateString(d);
+          const dayMeal = weeklyMeals[str];
+          const isToday = d.getDate() === selectedDate.getDate() && d.getMonth() === selectedDate.getMonth();
+
+          const card = document.createElement('div');
+          card.className = `bg-white rounded-3xl p-5 shadow-sm border transition-all active:scale-95 cursor-pointer ${
+            isToday ? 'border-blue-400 ring-4 ring-blue-50 shadow-md' : 'border-slate-100'
+          }`;
+          
+          card.onclick = () => {
+            selectedDate = d;
+            viewMode = 'daily';
+            fetchMeals();
+          };
+
+          // 카드 상단 정보
+          const cardHeader = document.createElement('div');
+          cardHeader.className = 'flex justify-between items-center mb-3 border-b border-slate-100 pb-3';
+          cardHeader.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <span class="text-sm font-black px-2.5 py-1 rounded-xl shadow-sm ${
+                i === 4 ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'bg-slate-100 text-slate-700 border border-slate-200'
+              }">
+                ${getDayOfWeekKorean(d)}요일
+              </span>
+              <span class="text-xs font-bold text-slate-400">${d.getMonth() + 1}월 ${d.getDate()}일</span>
+            </div>
+            ${dayMeal ? `<span class="text-[10px] font-extrabold text-amber-600 bg-amber-50 px-2 py-1 rounded-lg border border-amber-100">${dayMeal.CAL_INFO}</span>` : ''}
+          `;
+          card.appendChild(cardHeader);
+
+          // 카드 식단 내용
+          const cardBody = document.createElement('div');
+          if (dayMeal) {
+            const menuNames = parseMenu(dayMeal.DDISH_NM).map(m => m.name).join(', ');
+            cardBody.innerHTML = `<p class="text-xs font-bold text-slate-700 leading-loose">${menuNames}</p>`;
+          } else {
+            cardBody.className = 'py-4 text-center';
+            cardBody.innerHTML = `<p class="text-xs font-bold text-slate-400 bg-slate-50 py-2 rounded-xl inline-block px-4">급식 정보가 없어요</p>`;
+          }
+          card.appendChild(cardBody);
+
+          weeklyView.appendChild(card);
+        }
+      }
+    };
+
+    // 컨트롤러 이벤트 리스너 바인딩
+    document.getElementById('btn-prev-date').onclick = () => {
+      selectedDate.setDate(selectedDate.getDate() - 1);
+      fetchMeals();
+      if (viewMode === 'weekly') fetchWeeklyMeals();
+    };
+
+    document.getElementById('btn-next-date').onclick = () => {
+      selectedDate.setDate(selectedDate.getDate() + 1);
+      fetchMeals();
+      if (viewMode === 'weekly') fetchWeeklyMeals();
+    };
+
+    document.getElementById('btn-today').onclick = () => {
+      selectedDate = new Date();
+      showToast('오늘 날짜로 이동했습니다.', 'success');
+      fetchMeals();
+      if (viewMode === 'weekly') fetchWeeklyMeals();
+    };
+
+    document.getElementById('tab-daily').onclick = () => {
+      viewMode = 'daily';
+      render();
+    };
+
+    document.getElementById('tab-weekly').onclick = () => {
+      viewMode = 'weekly';
+      fetchWeeklyMeals();
+    };
+
+    document.getElementById('tab-allergen').onclick = () => {
+      showAllergenFilter = !showAllergenFilter;
+      render();
+    };
+
+    // 앱 초기 시작
+    fetchMeals();
+  </script>
+</body>
+</html>
